@@ -1,0 +1,407 @@
+---
+title: "Can Employment Reduce Lawlessness and Rebellion?"
+subtitle: "A Replication and Extension of Blattman and Annan (2016)"
+author: "Jingtian Hu"
+date: ""
+output:
+  pdf_document:
+    number_sections: true
+    fig_caption: true
+    latex_engine: pdflatex
+fontsize: 11pt
+geometry: margin=1in
+linestretch: 1.1
+header-includes:
+  - \usepackage{booktabs}
+  - \usepackage{array}
+  - \usepackage{multirow}
+  - \usepackage{threeparttable}
+  - \usepackage{makecell}
+  - \usepackage{float}
+  - \usepackage{caption}
+  - \captionsetup{font=small, labelfont=bf}
+  - \usepackage{placeins}
+  - \floatplacement{figure}{!htbp}
+  - \floatplacement{table}{!htbp}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\bottomfraction}{0.9}
+  - \renewcommand{\textfraction}{0.05}
+  - \renewcommand{\floatpagefraction}{0.85}
+  - \setcounter{topnumber}{3}
+  - \setcounter{bottomnumber}{3}
+  - \setcounter{totalnumber}{5}
+  - \setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+  - \setlength{\floatsep}{8pt plus 2pt minus 2pt}
+  - \setlength{\intextsep}{8pt plus 2pt minus 2pt}
+  - \setlength{\abovecaptionskip}{3pt}
+  - \setlength{\belowcaptionskip}{0pt}
+  - \usepackage{titling}
+  - \usepackage{fvextra}
+  - \DefineVerbatimEnvironment{Highlighting}{Verbatim}{breaklines,commandchars=\\\{\}}
+  - \setlength{\droptitle}{-5em}
+  - \predate{}
+  - \postdate{}
+  - \date{}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, fig.align = "center")
+options(knitr.table.format = "latex")
+suppressMessages({library(dplyr); library(tidyr); library(ggplot2); library(knitr); library(kableExtra); library(patchwork)})
+if (!file.exists("results/results.rds")) source("code/analysis.R", local = new.env())   # first run: compute all results
+r <- readRDS("results/results.rds")
+f2 <- function(x) formatC(x, format = "f", digits = 2); f3 <- function(x) formatC(x, format = "f", digits = 3)
+fp <- function(p) ifelse(p < 0.001, "< 0.001", paste("=", formatC(p, format = "f", digits = 3)))
+pc <- function(x) paste0(formatC(100 * x, format = "f", digits = 1), "\\%")
+pc0 <- function(x) paste0(round(100 * x), "\\%")
+est_se <- function(b, s) paste0(f3(b), " (", f3(s), ")")
+TPOS <- "!htbp"   # table placement; switched to H in the appendix
+tstyle <- function(k, fs = 9) { k <- kable_styling(k, latex_options = "hold_position", font_size = fs); k[1] <- sub("\\begin{table}[!h]", paste0("\\begin{table}[", TPOS, "]"), k[1], fixed = TRUE); k }
+M <- r$main; rownames(M) <- M$key; RI <- r$ri_tab; rownames(RI) <- RI$key; SC <- r$se_cmp; rownames(SC) <- SC$key
+A <- r$att_tab; rownames(A) <- A$key; H <- r$hte; SP <- r$spec; LI <- r$late_int; rownames(LI) <- LI$key; SPL <- r$spill
+# Display names for the specifications stored by code/analysis.R
+spec_lab <- c("Final offer, all covariates (paper)" = "Final offer, all covariates (as published)", "Final offer, blocks only" = "Final offer, no covariates",
+              "Final offer, 8 prognostic covariates" = "Final offer, 8 covariates", "Final offer, Lin (8 covariates)" = "Final offer, 8 covariates interacted with offer",
+              "Final offer, block IPW, no covariates" = "Final offer, weights instead of block indicators",
+              "Initial lottery, all covariates" = "Initial draw, all covariates", "Initial lottery, blocks only" = "Initial draw, no covariates")
+stopifnot(all(SP$spec %in% names(spec_lab))); SP$spec <- unname(spec_lab[SP$spec])
+short <- c(illicit_hrs = "Illicit extraction (hrs/wk)", mining_hrs = "Mining (hrs/wk)", farm_hrs = "Farming (hrs/wk)",
+           agri_now = "Engaged in agriculture", income_idx = "Income index (z)", recruit_z = "Recruitment index (z)")
+spk <- function(k, alt = NA) { x <- SP[SP$key == k, ]; if (!is.na(alt)) x <- x[grepl("^Initial", x$spec) == alt, ]; x }
+hm <- function(k, mod = "Mining") H[H$key == k & grepl(mod, H$moderator), ]
+MC4 <- r$mc[grepl("Table 4", r$mc$family), ]; RB <- r$repl_bal; S3 <- r$sub3; BA <- r$balance_authors
+FS <- r$first_stage; CA <- r$cace_alt; rownames(CA) <- CA$key; TK <- r$takeup; rownames(TK) <- TK$var
+TB <- r$tbud; rownames(TB) <- TB$var; TH <- r$thr; th_ <- function(k, t, col = "est") TH[[col]][TH$key == k & TH$t == t]
+CY <- r$comp_y0; rownames(CY) <- CY$key; CH <- r$chan; rownames(CH) <- CH$var; MD <- r$mde; rownames(MD) <- MD$key; ST <- r$site_tab; rownames(ST) <- ST$key
+soc_max <- max(abs(unlist(CH[c("peergroupindexstd_end", "hostilitystd_end", "violsolutionstd_end", "stealsintensitystd_end"), c("lo", "hi")])))   # widest CI bound among peers, aggression, attitudes, theft
+n_int <- nrow(H); n_cut <- sum(TH$key == "illicit_hrs")                  # numbers of comparisons for Bonferroni corrections
+# Qualitative statements in the text that are not computed inline are checked here, so the document cannot drift from the results
+stopifnot(all(MC4$p_bonf >= 0.05), all(MC4$p_wy >= 0.05), sum(CH$p_bonf < 0.05) == 1, CH["farminterest_z_end", "p_bonf"] < 0.05,
+          abs(n_cut * th_("illicit_hrs", 30, "p_ri") - 0.05) < 0.01, hm("illicit_hrs", "Any illicit")$p_ri < 0.05 / n_int, hm("mining_hrs")$p_ri > 0.05 / n_int,
+          hm("mining_hrs")$p_ri < 0.05, BA["p_conv"] < 0.01, BA["p_ri"] > 0.10)
+th <- theme_bw(base_size = 9) + theme(panel.grid.minor = element_blank(), strip.background = element_rect(fill = "grey95"))
+```
+
+\noindent Blattman, Christopher, and Jeannie Annan. 2016. "Can Employment Reduce Lawlessness and Rebellion? A Field Experiment with High-Risk Men in a Fragile State." *American Political Science Review* 110 (1): 1--17. https://doi.org/10.1017/S0003055415000520.
+
+\vspace{0.5em}
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{Summary.} Tables 3 and 4 of the article replicate exactly. \textbf{New findings.} The authors show that men who were offered the program moved hours of work from illicit activities to farming without leaving illicit work. I add three results. First, the change came at long hours: the share of men working more than 20 or 30 hours a week in illicit activities fell by about `r round(-100 * th_("illicit_hrs", 20))` percentage points. Second, the fall in mining is concentrated among men whose main source of income before the program was mining; this result is exploratory. Third, the authors' finding of no effect on peers, aggression, and attitudes toward violence is precise: average effects larger than about `r formatC(soc_max, format = "f", digits = 1)` standard deviations can be ruled out, although a weakening of ties to former commanders cannot. \textbf{Robustness.} The published estimates change little when I account for men who did not attend and men who could not be found, or when I use other methods of inference, other regression specifications, and another definition of assignment (Figure 5). A joint test of covariate balance that rejects at p < 0.01 under conventional inference has p = `r f2(BA["p_ri"])` under randomization inference. \textbf{Limits.} No single measure of recruitment remains significant after a correction for multiple comparisons, which is why the authors rely on summary indices. The experiment cannot detect effects much smaller than `r f2(mean(MD$mde_sd))` standard deviations, so the null results for mining and for spillovers are uninformative. Of the main results, the increase in engagement in agriculture is the firmest, and the effect on illicit hours is less secure.}}
+
+# Design and replication
+
+The experiment took place in Liberia. A nongovernmental organization offered agricultural training, farm inputs, and counseling to men who were working in illegal mining, logging, or rubber tapping, most of them former fighters. Random assignment was blocked. Men were grouped by training site, rank, and community (`r r$n_blocks` blocks), and within each block they were placed in random order. Places in the program were offered down the list until a target number was reached; when a man declined or could not be found, his place passed to the next man on the list. Following the authors, I treat the men who were offered a place as the treatment group and the men who were not as the control group. The probability of an offer differs from block to block (Figure 8 in Section 4). A man counts as treated if he attended at least one day of training. Outcomes come from an endline survey conducted 14 months after training, during the 2011 armed crisis in neighboring Ivory Coast: hours of work in each occupation, income, and 16 self-reported measures of interest in being recruited as a mercenary. Of the `r format(r$n_men, big.mark = ",")` men who were randomly assigned, `r format(r$n, big.mark = ",")` were interviewed at endline and form the analysis sample (Figure 1).
+
+```{r fig-flow, fig.width=6.6, fig.height=1.6, fig.cap="Subjects by assignment and endline status. Men who did not attend are in the analysis sample; men not found or dead have no endline data."}
+fd <- r$flow_detail %>% mutate(status = factor(status, levels = c("Attended", "Did not attend", "Not found or died"), labels = c("Attended training", "Did not attend", "Not found or died")))
+ggplot(fd, aes(y = Arm, x = n, fill = status)) + geom_col(width = 0.6, colour = "black", linewidth = 0.2) +
+  geom_text(aes(label = ifelse(n > 5, n, "")), position = position_stack(vjust = 0.5), size = 2.6) +
+  scale_fill_manual(values = c("grey45", "grey85", "white"), name = NULL) + labs(x = "Men", y = NULL) + th + theme(legend.position = "right")
+```
+
+The replication uses the authors' regression specification: an indicator for the offer, indicators for blocks, and `r r$n_ctrl` baseline covariates, with standard errors clustered by village (`r r$n_clusters` villages). Every reported cell of Tables 3 and 4 is reproduced; the largest discrepancy is `r formatC(r$max_abs_dev, format = "f", digits = 4)` (Table 1). The tables report intent-to-treat (ITT) estimates and "treatment on the treated" estimates, which I refer to below as the complier average causal effect (CACE).
+
+Everything beyond the replication follows Gerber and Green (2012) and relies on randomization inference (RI). I re-draw the offers `r format(r$SIMS, big.mark = ",")` times at random within blocks, holding each block's number of offers fixed. P-values test the sharp null hypothesis of no effect, and 95% confidence intervals are obtained by inverting tests of constant effects. Unless noted otherwise, the p-values and confidence intervals below come from this procedure. Section 4.3 repeats the main analyses with assignment defined by the initial random draw. Sections 2 and 3 present what the extensions add to the article. Section 4 shows that the published estimates hold up when noncompliance, attrition, and alternative methods of inference and specifications are taken into account. Section 5 sets out what the evidence cannot establish.
+
+```{r tab-rep}
+kmap <- c(actillicit4whrs_v27d_end = "illicit_hrs", actminingact4whrs7d_end = "mining_hrs", actownagricultural4whrs7d_end = "farm_hrs",
+          agrengagednowdum_end = "agri_now", economic_index1_end = "income_idx", mobil_ic_z_end = "recruit_z")
+x <- r$pub_check %>% transmute(Outcome = short[kmap[outcome]], `ITT (paper)` = ifelse(is.na(pub_itt), "--", est_se(pub_itt, pub_itt_se)),
+  `ITT (replication)` = est_se(itt, itt_se), `TOT (paper)` = est_se(pub_tot, pub_tot_se), `TOT (replication)` = est_se(tot, tot_se))
+kable(x, booktabs = TRUE, row.names = FALSE, align = "lcccc", caption = "Published and replicated estimates, selected rows of Tables 3 and 4 (N = 1,025)") %>% tstyle() %>%
+  footnote(general = "Entries are coefficients with village-clustered SEs in parentheses. ITT: OLS regression on the offer indicator. TOT (the CACE): two-stage least squares, with the offer as an instrument for attendance. The article's Table 4 reports TOT estimates only.", threeparttable = TRUE)
+```
+
+# What the program changed, and for whom
+
+**The shift from illicit work to farming came from fewer long weeks of illicit work, and the fall in mining is concentrated among men who mined for a living.**
+
+The authors report that the program changed what men did and not how much they worked, and that few men left illicit work altogether (their Table 3). The left panel of Figure 2 reproduces this pattern. Total hours of work changed by `r f2(TB["hrsworked4w7d_end", "est"])` a week (95% CI [`r f2(TB["hrsworked4w7d_end", "ri_lo"])`, `r f2(TB["hrsworked4w7d_end", "ri_hi"])`]) from a control-group mean of `r f2(TB["hrsworked4w7d_end", "cm"])`. Hours of illicit resource extraction fell by `r f2(abs(TB["actillicit4whrs_v27d_end", "est"]))`, and hours of farming rose by `r f2(TB["actownagricultural4whrs7d_end", "est"])`.
+
+The right panel shows where in the distribution of hours the change occurred. For each of several cutoffs, it reports the effect of the offer on the share of men who worked more than that many hours a week. The share doing any illicit work did not change (`r f3(th_("illicit_hrs", 0))`, p `r fp(th_("illicit_hrs", 0, "p_ri"))`). The share working more than 20 hours a week in illicit activities fell by about `r round(-100 * th_("illicit_hrs", 20))` percentage points, as did the share working more than 30 (p = `r f3(th_("illicit_hrs", 20, "p_ri"))` and `r f3(th_("illicit_hrs", 30, "p_ri"))`). Farming rose across the range: the share of men who farmed at all rose by `r round(100 * th_("farm_hrs", 0))` points, and the share who farmed more than 10 hours a week rose by `r round(100 * th_("farm_hrs", 10))`. I did not choose the cutoffs in advance, so Figure 2 shows all `r n_cut` for each outcome. A Bonferroni correction leaves the fall at 30 hours at the margin of significance (adjusted p = `r f3(n_cut * th_("illicit_hrs", 30, "p_ri"))` across the `r n_cut` cutoffs for illicit hours). These results compare the distribution of hours in the two groups. They do not show which individual men changed their hours.
+
+```{r fig-real, fig.width=7, fig.height=2.5, fig.cap="Reallocation of work. Left: ITT on weekly hours in each activity. Right: ITT on the share of men working more than a given number of hours a week in illicit extraction and in farming. Authors' specification; 95\\% confidence intervals from randomization inference."}
+tbd <- TB %>% mutate(label = factor(label, levels = rev(label)), main = var %in% c("hrsworked4w7d_end", "actillicit4whrs_v27d_end", "actlegal4whrs_v27d_end"))
+pa <- ggplot(tbd, aes(x = est, y = label, shape = main)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbarh(aes(xmin = ri_lo, xmax = ri_hi), height = 0.2) + geom_point(size = 1.8, fill = "white") +
+  scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 21), guide = "none") + labs(x = "ITT (hours per week)", y = NULL) + th
+thd <- TH %>% mutate(out = ifelse(key == "illicit_hrs", "Illicit extraction", "Farming"))
+pb <- ggplot(thd, aes(x = t, y = 100 * est, linetype = out, shape = out)) + geom_hline(yintercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbar(aes(ymin = 100 * ri_lo, ymax = 100 * ri_hi), width = 1.5, linetype = 1, position = position_dodge(width = 3)) +
+  geom_line(position = position_dodge(width = 3)) + geom_point(size = 1.8, fill = "white", position = position_dodge(width = 3)) +
+  scale_shape_manual(values = c(`Illicit extraction` = 16, Farming = 21), name = NULL) + scale_linetype_manual(values = c(`Illicit extraction` = 1, Farming = 3), name = NULL) +
+  annotate("text", x = 25, y = c(14, -14.5), label = c("Farming", "Illicit extraction"), size = 2.6) +
+  scale_x_continuous(breaks = seq(0, 50, 10)) + scale_y_continuous(limits = c(-16, 16)) +
+  labs(x = "More than ... hours per week", y = "ITT (percentage points)") + th + theme(legend.position = "none")
+pa + pb + plot_layout(widths = c(1.15, 1))
+```
+
+Mining accounts for `r pc0(TB["actminingact4whrs7d_end", "cm"] / TB["actillicit4whrs_v27d_end", "cm"])` of illicit hours in the control group, yet the estimated effect on mining hours is small and imprecise (`r f2(M["mining_hrs", "itt"])`, 95% CI [`r f2(RI["mining_hrs", "ri_lo"])`, `r f2(RI["mining_hrs", "ri_hi"])`]). One possibility is that the offer reduced mining for some men and not for others. A randomization test of equal variances in the two groups finds no evidence of heterogeneous effects (p `r fp(r$var_test$p_ri[r$var_test$key=="mining_hrs"])`), but the test has little power when a small subgroup accounts for the variation. I therefore examine two characteristics measured before the program: whether mining was a man's main source of income (`r r$sub$n[r$sub$group=="Miners at baseline"]` men) and whether he did any illicit work. Table 2 reports how the effect of the offer on three outcomes differs with each characteristic. Among men whose main income was mining, the offer reduced mining by `r f2(-hm("mining_hrs")$eff_if_1)` hours a week (control mean `r f2(r$sub$cm[r$sub$group=="Miners at baseline"])`). Among the other men it had no effect (`r f2(hm("mining_hrs")$eff_if_0)`; control mean `r f2(r$sub$cm[r$sub$group=="Others"])`). The test that the two effects are equal has p `r fp(hm("mining_hrs")$p_ri)`. Figure 3 shows the estimates obtained separately for the two groups. The effect on illicit hours is likewise larger among men who did illicit work at baseline (p `r fp(hm("illicit_hrs", "Any illicit")$p_ri)`), while the effect on recruitment does not differ with either characteristic (p `r fp(hm("recruit_z")$p_ri)` and `r f3(hm("recruit_z", "Any illicit")$p_ri)`). Because `r n_int` interactions were examined, the Bonferroni threshold is `r f3(0.05 / n_int)`: the interaction with baseline illicit work passes it, and the interaction with mining falls just short. These comparisons are exploratory, and they indicate who responded to the program, not why.
+
+```{r fig-hte, fig.width=7, fig.height=1.8, fig.cap="ITT by baseline occupation, estimated separately for miners and for other men (regressions with block indicators; 95\\% confidence intervals from randomization inference)."}
+s3d <- S3 %>% mutate(out = factor(short[key], levels = short[c("mining_hrs", "illicit_hrs", "farm_hrs", "recruit_z")]),
+                     group = paste0(group, " (n = ", n, ")"))
+ggplot(s3d, aes(x = est, y = group)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbarh(aes(xmin = ri_lo, xmax = ri_hi), height = 0.2) + geom_point(size = 1.8) +
+  facet_wrap(~ out, scales = "free_x", nrow = 1) + labs(x = "ITT estimate", y = NULL) + th
+```
+
+```{r tab-hte}
+kable(H %>% transmute(`Baseline characteristic` = sub(" at baseline", "", moderator), Outcome = short[key], `ITT if no` = f2(eff_if_0), `ITT if yes` = f2(eff_if_1),
+  Interaction = f2(interaction), `RI p` = f3(p_ri)), booktabs = TRUE, row.names = FALSE,
+  align = "llcccc", caption = "Effect of the offer by baseline occupation") %>% tstyle() %>%
+  footnote(general = paste0("Estimates from a regression on the offer, the baseline characteristic, their interaction, and block indicators. Interaction: difference between the two effects. RI p: randomization-inference test that the effect is the same for all men. With ", n_int, " interactions the Bonferroni threshold is ", f3(0.05 / n_int), "."), threeparttable = TRUE)
+```
+
+# Mechanisms
+
+**The authors find no effect on socialization. Their estimates are precise enough to rule out average effects larger than about 0.2 standard deviations, with one exception.**
+
+The authors interpret their results as evidence that better legal opportunities raised the cost of illicit and mercenary work. The alternative they consider is that training and counseling changed men's peers, behavior, and attitudes, and they report no significant effects on those outcomes (their Tables 6 and 7). A null result rules out an explanation only if it is precise. Figure 4 therefore places the authors' summary indices on a common scale: each estimate is the effect of the offer in control-group standard deviations (SD). The offer raised income, wealth, and interest in farming by `r f2(min(CH$est[CH$group == "Economic"]))` to `r f2(max(CH$est[CH$group == "Economic"]))` SD. For peer group quality, aggressive behavior, approval of violence, and theft, the estimates are close to zero, and the confidence intervals exclude average effects larger than `r f2(soc_max)` SD in either direction. Ties to former commanders are the exception. The estimate is `r f2(CH["rel_commanders_end", "est"])` SD and the interval extends to `r f2(CH["rel_commanders_end", "lo"])`, so a weakening of ties to armed networks cannot be ruled out. Social support rose by `r f2(CH["socialsupport_indexstd_end", "est"])` SD (p `r fp(CH["socialsupport_indexstd_end", "p"])`), as in the article, but after a Bonferroni correction across the `r nrow(CH)` indices only interest in farming remains significant. In short, the economic outcomes moved and most of the social outcomes did not, which is what the authors' interpretation predicts. The comparison shows which intermediate outcomes the offer changed. It cannot show which of them produced the decline in interest in recruitment.
+
+```{r fig-chan, fig.width=6.2, fig.height=2.9, fig.cap="ITT on intermediate outcomes that could explain the effect on recruitment, in control-group standard deviations (authors' summary indices and specification; 95\\% confidence intervals from randomization inference). Dotted lines: $\\pm 0.2$ SD."}
+chd <- CH %>% mutate(label = factor(label, levels = rev(label)), group = factor(group, levels = unique(group)))
+ggplot(chd, aes(x = est, y = label)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") + geom_vline(xintercept = c(-0.2, 0.2), linetype = 3, colour = "grey60") +
+  geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.25) + geom_point(aes(shape = p < 0.05), size = 1.8, fill = "white") +
+  scale_shape_manual(values = c(`TRUE` = 16, `FALSE` = 21), guide = "none") + facet_grid(group ~ ., scales = "free_y", space = "free_y") +
+  labs(x = "ITT (control-group SD)", y = NULL) + th + theme(strip.text.y = element_text(angle = 0, hjust = 0))
+```
+
+# Robustness
+
+```{r rob-data}
+rk <- c("illicit_hrs", "recruit_z"); cap1 <- function(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2))
+rob <- bind_rows(lapply(rk, function(k) { sp <- SP[SP$key == k, ][-1, ]
+  bind_rows(
+    data.frame(group = "Inference", check = c("As published (clustered SEs)", "Robust SEs, no clustering", "Randomization inference"), est = M[k, "itt"],
+               lo = c(RI[k, "cl_lo"], M[k, "itt"] - 1.96 * SC[k, "se_hc2"], RI[k, "ri_lo"]), hi = c(RI[k, "cl_hi"], M[k, "itt"] + 1.96 * SC[k, "se_hc2"], RI[k, "ri_hi"]), type = "Estimate"),
+    data.frame(group = ifelse(grepl("^Initial", sp$spec), "Assignment", "Specification"), check = cap1(sub("^Final offer, ", "", sp$spec)), est = sp$est,
+               lo = sp$ri_lo, hi = sp$ri_hi, type = "Estimate"),
+    data.frame(group = "Attrition", check = c("Inverse-probability weights", "Double sampling", "Trimming bounds"),
+               est = c(A[k, "ipw"], A[k, "ds_point"], NA), lo = c(NA, NA, A[k, "lee_lo"]), hi = c(NA, NA, A[k, "lee_hi"]), type = c("Estimate", "Estimate", "Bound"))) %>%
+    mutate(out = short[k], pub = M[k, "itt"]) }))
+rob <- rob %>% mutate(out = factor(out, levels = short[rk]), group = factor(group, levels = c("Inference", "Specification", "Assignment", "Attrition")),
+                      check = factor(check, levels = rev(unique(check))))
+```
+
+**The published results change little when noncompliance, attrition, the method of inference, the regression specification, and the definition of assignment are varied (Figure 5).** Across these checks the estimates range from `r f2(min(rob$est[rob$out == short["illicit_hrs"]], na.rm = TRUE))` to `r f2(max(rob$est[rob$out == short["illicit_hrs"]], na.rm = TRUE))` hours for illicit extraction and from `r f2(min(rob$est[rob$out == short["recruit_z"]], na.rm = TRUE))` to `r f2(max(rob$est[rob$out == short["recruit_z"]], na.rm = TRUE))` SD for the recruitment index. The estimate for recruitment is smallest, `r f2(spk("recruit_z", TRUE)$est[1])` SD (p `r fp(spk("recruit_z", TRUE)$p_ri[1])`), when assignment is defined by the initial random draw and all covariates are included. The authors report in their online appendix that their results are robust to alternative specifications and to bounds for attrition. The checks here rely on the random assignment itself and reach the same conclusion.
+
+```{r fig-rob, fig.width=7, fig.height=4, fig.cap="ITT estimates for the two main outcomes under alternative methods of inference, regression specifications, definitions of assignment, and treatments of attrition. Points with bars: estimates and 95\\% confidence intervals, from randomization inference except in the two rows named after standard errors (attrition rows show point estimates). Grey bars: trimming bounds. Solid vertical line: published estimate; dashed line: zero."}
+ggplot(rob, aes(y = check)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") + geom_vline(aes(xintercept = pub), colour = "grey35", linewidth = 0.3) +
+  geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0, linewidth = 2.2, colour = "grey70", data = subset(rob, type == "Bound")) +
+  geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.25, data = subset(rob, type == "Estimate" & !is.na(lo))) +
+  geom_point(aes(x = est), size = 1.7, data = subset(rob, type == "Estimate")) +
+  facet_grid(group ~ out, scales = "free", space = "free_y") + labs(x = "ITT estimate", y = NULL) + th + theme(strip.text.y = element_text(angle = 0))
+```
+
+## Noncompliance
+
+Not every man who was offered a place took it up. Of the `r r$n_offered` men in the treatment group, `r r$n_nt` never attended, and `r c("no", "one")[r$n_at + 1]` man in the control group attended (Figure 1). The offer raised the share of men attending by `r f3(FS$itt_d[1])` (SE `r f3(FS$se[1])`). Noncompliance is in effect one-sided: about three quarters of the men are Compliers and the rest are Never-Takers.
+
+Table 3 reports the ITT and the CACE, together with the mean outcomes that Compliers and Never-Takers have without treatment. Attending reduced Compliers' illicit work by `r f2(abs(CY["illicit_hrs", "cace"]))` hours a week from `r f2(CY["illicit_hrs", "compliers"])` hours, a reduction of about `r pc0(abs(CY["illicit_hrs", "cace"]) / CY["illicit_hrs", "compliers"])`, and raised their farming by `r f2(CY["farm_hrs", "cace"])` hours from `r f2(CY["farm_hrs", "compliers"])`.
+
+```{r tab-nc}
+nc <- M %>% transmute(key, Outcome = short[key], ITT = est_se(itt, itt_se), CACE = est_se(cace, cace_se)) %>% left_join(CY[, c("key", "compliers", "never_takers")], by = "key") %>%
+  transmute(Outcome, ITT, `RI p` = f3(RI[key, "p_ri"]), CACE, Compliers = f2(compliers), `Never-Takers` = f2(never_takers), `CACE, graduates` = est_se(CA[key, "cace_grad"], CA[key, "se_grad"]))
+kable(nc, booktabs = TRUE, row.names = FALSE, align = "lcccccc", caption = "Effect of the offer (ITT) and of attending among Compliers (CACE)") %>% tstyle(fs = 8.5) %>%
+  add_header_above(c(" " = 4, "Mean without treatment" = 2, " " = 1)) %>%
+  footnote(general = "Authors' specification, with their village-clustered SEs in parentheses. RI p: randomization inference under the sharp null of no effect. Means without treatment are weighted by the inverse of the probability of assignment. Last column: two-stage least squares with graduation as the treatment.", threeparttable = TRUE)
+```
+
+The `r pc0(r$shares["never_takers"])` of men in the treatment group who stayed away can be described with a regression of attendance on baseline covariates, with block indicators and village-clustered standard errors. Among men offered a place, attendance was `r round(100 * TK["mainmining_bas", "coef"])` percentage points higher for men whose main income was mining (p `r fp(TK["mainmining_bas", "p"])`) and `r round(100 * TK["farmint_very_bas", "coef"])` points higher for men who said they were very interested in farming (p `r fp(TK["farmint_very_bas", "p"])`), and it was lower for men with more schooling. Illicit work at baseline does not predict attendance (p `r fp(TK["illicitdum_bas", "p"])`). Together, eight baseline covariates predict attendance (F = `r f2(r$takeup_fit["F"])`, p `r fp(r$takeup_fit["p"])`) but explain only `r pc0(r$takeup_fit["r2"])` of its variation within blocks (Table 4). At endline, Never-Takers worked `r f2(CY["illicit_hrs", "never_takers"])` hours a week in illicit activities, compared with `r f2(CY["illicit_hrs", "compliers"])` for Compliers in the absence of treatment (Table 3). The difference is small relative to the control-group standard deviation of `r f2(MD["illicit_hrs", "sd_ctrl"])`. There is no evidence that the program failed to reach the men most engaged in illicit work.
+
+```{r tab-prof}
+kable(r$prof8 %>% transmute(var, all = f2(all), compliers = f2(compliers), never_takers = f2(never_takers), att = est_se(coef, se), p = f3(p)), booktabs = TRUE, row.names = FALSE, align = "lccccc",
+      col.names = c("Baseline covariate", "All", "Compliers", "Never-Takers", "Coefficient", "p"), caption = "Who attended: baseline means of Compliers and Never-Takers, and predictors of attendance among men offered a place") %>% tstyle() %>%
+  add_header_above(c(" " = 1, "Mean" = 3, "Attendance if offered" = 2)) %>%
+  footnote(general = paste0("Complier means are calculated as (E[XD | z = 1] - E[XD | z = 0]) / (E[D | z = 1] - E[D | z = 0]), where X is the covariate, D is attendance, and z is the offer. Means are weighted by the inverse of the probability of assignment. Attendance: regression of attendance on the eight covariates among men offered a place (N = ", r$takeup_fit["n"], "), with block indicators; village-clustered SEs in parentheses; joint F = ", f2(r$takeup_fit["F"]), "."), threeparttable = TRUE)
+```
+
+The CACE assumes that an offer has no effect on men who do not attend. Suppose instead that the offer changed the outcomes of Never-Takers by an amount $\delta$. The ITT would then equal ITT$_D\cdot$CACE + $\pi_{NT}\delta$, where ITT$_D$ is the effect of the offer on attendance and $\pi_{NT}$ is the share of Never-Takers. The CACE for illicit hours would be zero only if the offer alone had cut Never-Takers' illicit work by `r f2(-M["illicit_hrs","itt"] / r$pi_nt)` hours a week, about `r pc0(-M["illicit_hrs","itt"] / r$pi_nt / CY["illicit_hrs", "never_takers"])` of the hours they worked (Figure 6). Smaller violations leave the sign and approximate size of the CACE intact. The definition of treatment matters little as well. Only `r r$n_partial` men attended without graduating. If only graduates are counted as treated, the effect of the offer on treatment falls to `r f3(FS$itt_d[2])` and the CACE for illicit hours moves from `r f2(CA["illicit_hrs", "cace_any"])` to `r f2(CA["illicit_hrs", "cace_grad"])` (Table 3, last column).
+
+```{r fig-excl, fig.width=6.4, fig.height=1.5, fig.cap="CACE when the offer changes the outcomes of Never-Takers by $\\delta$ control-group standard deviations, a violation of excludability: CACE($\\delta$) = (ITT $-\\ \\pi_{NT}\\delta$)/ITT$_D$."}
+ex <- r$excl %>% mutate(out = factor(short[key], levels = short[c("illicit_hrs", "mining_hrs", "recruit_z")]))
+ggplot(ex, aes(x = delta_sd, y = cace)) + geom_hline(yintercept = 0, linetype = 2, colour = "grey50") + geom_line() + geom_point(size = 1.5) +
+  facet_wrap(~ out, scales = "free_y") + labs(x = expression(delta~"(SD of control outcome)"), y = "CACE") + th
+```
+
+## Attrition
+
+Outcomes are missing for men who could not be found at endline. Of the `r format(r$n_men, big.mark = ",")` men, `r r$n_men - sum(r$att_rates$n)` died before the survey. Among the other `r format(sum(r$att_rates$n), big.mark = ",")`, the rate of missingness is `r pc(r$att_rates$missing[r$att_rates$arm == 0])` in the control group and `r pc(r$att_rates$missing[r$att_rates$arm == 1])` in the treatment group (p `r fp(r$att_fit["p_ri"])`), and baseline covariates do not predict missingness differently in the two groups (p `r fp(r$att_F["p_ri"])`). Both facts are consistent with missingness that is independent of potential outcomes given covariates. Figure 7 compares five ways of handling the missing outcomes. Weighting respondents by the inverse of their estimated probability of being found barely changes the estimates. Trimming bounds (Lee 2009) are narrow. Extreme-value bounds, which fill in missing outcomes with the largest or the smallest value observed among respondents, are wide, although for engagement in agriculture they still exclude zero.
+
+```{r fig-att, fig.width=7, fig.height=2.6, fig.cap="ITT under alternative treatments of missing outcomes. Lines are bounds; points are point estimates. Double sampling keeps, among men not found in the first round, only the random half that was tracked first, weighted by the inverse of the sampling fraction."}
+lv <- c("Extreme-value bounds", "Double sampling + extreme-value bounds", "Trimming bounds", "Inverse-probability weights", "Double sampling", "Respondents only (as published)")
+ak <- c("illicit_hrs", "agri_now", "recruit_z")
+dd <- bind_rows(lapply(ak, function(k) data.frame(out = factor(short[k], levels = short[ak]),
+  method = lv, lo = c(A[k,"ev_lo"], A[k,"ds_ev_lo"], A[k,"lee_lo"], A[k,"ipw"], A[k,"ds_point"], A[k,"itt"]),
+  hi = c(A[k,"ev_hi"], A[k,"ds_ev_hi"], A[k,"lee_hi"], A[k,"ipw"], A[k,"ds_point"], A[k,"itt"]))))
+ggplot(dd, aes(y = method)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbarh(aes(xmin = lo, xmax = hi), height = 0.3, data = subset(dd, lo != hi)) + geom_point(aes(x = lo), data = subset(dd, lo == hi), size = 1.6) +
+  facet_wrap(~ out, scales = "free_x") + scale_y_discrete(limits = rev(lv)) + labs(x = "ITT estimate", y = NULL) + th
+```
+
+The authors' tracking procedure makes tighter bounds possible. They report that about two thirds of the men were found in the first ten weeks. To keep the timing of interviews from differing systematically, they then searched for a randomly chosen half of the `r sum(r$trk$Men)` men still missing (`r r$trk$Men[1]` men) and added the other half two months later. Their analysis pools everyone who was found, without weights. This random split permits a double-sampling analysis, because the half searched for first received the longer search: `r pc0(r$trk$Found[1])` of these men were found, compared with `r pc0(r$trk$Found[2])` of those searched for later (permutation p `r fp(r$trk_test["p_perm"])`). I therefore keep only that half among the men missing after the first round and weight them by the inverse of the sampling fraction. Effective missingness falls from `r pc(r$miss_full)` to `r pc(r$miss_ds)`. The point estimates barely move (`r f2(A["illicit_hrs", "ds_point"])` hours for illicit extraction and `r f2(A["recruit_z", "ds_point"])` SD for recruitment), and the extreme-value bounds are roughly half as wide (Figure 7). Because interviews with men from the other half are set aside, the exercise serves as a check on the bounds and not as a replacement for the main estimates. Finally, effects do not differ between men found in the first round and men found later (p `r fp(LI["recruit_z","p_ri"])` for recruitment, `r f3(LI["illicit_hrs","p_ri"])` for illicit hours; Figure A3).
+
+## Balance, inference, and specification
+
+Random assignment produced groups that are similar at baseline. The article reports that a joint test of all baseline covariates rejects balance once savings and time spent in an armed faction are included (p < 0.01, its footnote 16). The test in the authors' code regresses the offer indicator on the covariates, without block indicators, and computes an F-statistic with village-clustered standard errors. Applied to the `r format(BA["n"], big.mark = ",")` randomized men, it gives F = `r f2(BA["F"])` (`r BA["k"]` restrictions, `r BA["clusters"]` villages) and rejects decisively. The rejection is a property of the test and not of the randomization. The probability of an offer differs across blocks, and the statistic involves nearly as many restrictions as there are villages. As a result, the conventional test rejects at the 0.01 level in `r pc0(BA["null_reject"])` of the re-drawn assignments, in which offers are random by construction. Compared with its randomization distribution, the observed statistic is unremarkable (p = `r f2(BA["p_ri"])`). Tests that take the design into account agree. A regression of the offer on the covariates that weights each man by the inverse of his probability of assignment gives F = `r f2(r$balance_ipw["F"])` (p `r fp(r$balance_ipw["p_ri"])`), and a regression with block indicators gives F = `r f2(r$balance["F"])` (p `r fp(r$balance["p_ri"])`). Standardized differences in covariate means are at most `r f2(max(abs(r$std_diff$d)))` (Figures 8 and 9).
+
+```{r fig-blocks, fig.width=3.4, fig.height=1.8, fig.show="hide"}
+bt <- r$block_tab
+ggplot(bt, aes(x = n, y = share)) + geom_hline(yintercept = sum(bt$n * bt$share) / sum(bt$n), linetype = 2, colour = "grey50") +
+  geom_point(shape = 21, fill = "grey70", size = 1.8, alpha = 0.8) + scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Men in block", y = "Share offered places") + th
+```
+
+```{r fig-bal, fig.width=3.4, fig.height=1.8, fig.show="hide"}
+sdf <- r$std_diff %>% arrange(d) %>% mutate(var = factor(var, levels = var))
+ggplot(sdf, aes(x = d, y = var)) + geom_vline(xintercept = 0, colour = "grey50") + geom_vline(xintercept = c(-0.1, 0.1), linetype = 3, colour = "grey50") +
+  geom_point(size = 1.8) + scale_x_continuous(limits = c(-0.25, 0.25)) + labs(x = "Standardized difference", y = NULL) + th
+```
+
+\begin{figure}[!htbp]
+\begin{minipage}[t]{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{replication_files/figure-latex/fig-blocks-1}
+\caption{Block size and share of men offered places (endline sample; one point per block). Dashed line: overall share.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\linewidth}\centering
+\includegraphics[width=\linewidth]{replication_files/figure-latex/fig-bal-1}
+\caption{Covariate balance: standardized differences in inverse-probability-weighted means (offered minus not offered). Dotted lines: $\pm 0.1$.}
+\end{minipage}
+\end{figure}
+
+The conclusions do not depend on the method of inference. Figure 10 shows the randomization distributions from which the p-values are calculated. Table 5 compares three methods: randomization inference, the authors' village-clustered standard errors, and robust standard errors without clustering. The last are the appropriate conventional choice, because men and not villages were assigned to treatment. The three methods agree closely. The effects on the recruitment index (RI p `r fp(RI["recruit_z", "p_ri"])`), farming hours, and engagement in agriculture are significant under all three. The effect on illicit hours is significant with clustered standard errors and under randomization inference, and borderline with robust standard errors (p `r fp(SC["illicit_hrs", "p_hc2"])`). The effect on the income index is borderline throughout.
+
+```{r tab-ri}
+t3 <- M %>% transmute(key, Outcome = short[key], ITT = f3(itt)) %>% left_join(RI, by = "key") %>%
+  transmute(Outcome, ITT, `Clustered` = f3(p_cluster), `Robust` = f3(SC[key, "p_hc2"]), `RI` = f3(p_ri),
+            `Clustered ` = paste0("[", f2(cl_lo), ", ", f2(cl_hi), "]"), `RI ` = paste0("[", f2(ri_lo), ", ", f2(ri_hi), "]"))
+kable(t3, booktabs = TRUE, row.names = FALSE, align = "lcccccc", caption = "ITT of the offer: p-values and 95\\% confidence intervals by method (N = 1,025)") %>% tstyle() %>%
+  add_header_above(c(" " = 2, "p-value" = 3, "95% CI" = 2)) %>%
+  footnote(general = paste0("Authors' specification. Clustered: village-clustered SEs, as published. Robust: heteroskedasticity-robust SEs without clustering. RI: randomization inference with ", format(r$SIMS, big.mark = ","), " re-draws of offers within blocks."), threeparttable = TRUE)
+```
+
+```{r fig-ri, fig.width=7, fig.height=1.5, fig.cap=paste0("Randomization distributions of the estimated ITT under the sharp null of no effect (", format(r$SIMS, big.mark = ","), " within-block re-draws of offers). Vertical line: observed estimate.")}
+ks <- c("illicit_hrs", "farm_hrs", "recruit_z")
+rn <- bind_rows(lapply(ks, function(k) data.frame(out = short[k], null = r$ri_null[[k]])))
+ob <- data.frame(out = short[ks], est = M[ks, "itt"], lab = paste("RI p =", f3(RI[ks, "p_ri"])))
+rn$out <- factor(rn$out, levels = short[ks]); ob$out <- factor(ob$out, levels = short[ks])
+ggplot(rn, aes(x = null)) + geom_histogram(bins = 50, fill = "grey80", colour = "grey45", linewidth = 0.1) +
+  geom_vline(data = ob, aes(xintercept = est), linewidth = 0.7) +
+  geom_text(data = ob, aes(x = Inf, y = Inf, label = lab), hjust = 1.1, vjust = 1.5, size = 2.6) +
+  facet_wrap(~ out, scales = "free") + labs(x = "ITT under the sharp null", y = "Draws") + th
+```
+
+Nor do the conclusions depend on the regression specification. The rows of Figure 5 labeled Specification replace the authors' `r r$n_ctrl` covariates with eight covariates, with the same eight interacted with the offer (Lin 2013), or with none, and replace block indicators with inverse-probability weights. The rows labeled Assignment address a feature of the design. The authors count as assigned every man who was offered a place, including the `r r$n_repl_all` men who received offers after others declined. Within blocks, these men resemble the men who were never offered a place on `r sum(RB$p >= 0.05)` of `r nrow(RB)` baseline covariates, but they were `r round(100 * RB$diff[RB$var == "Any illicit work"])` percentage points more likely to report illicit work at baseline (permutation p `r fp(RB$p[RB$var == "Any illicit work"])`; joint test p `r fp(r$repl_F["p"])`; Table A2). Defining assignment by the initial random draw, which does not depend on who declined, gives similar estimates. They are expected to be somewhat smaller, because the comparison group then includes the men who received offers later. Across all `r nrow(spk("illicit_hrs"))` specifications, illicit hours fall by `r f2(min(abs(spk("illicit_hrs")$est)))` to `r f2(max(abs(spk("illicit_hrs")$est)))` a week (p between `r f2(min(spk("illicit_hrs")$p_ri))` and `r f2(max(spk("illicit_hrs")$p_ri))`). The recruitment index falls by `r f2(min(abs(spk("recruit_z")$est)))` to `r f2(max(abs(spk("recruit_z")$est)))` SD and is significant at the 0.05 level in `r sum(spk("recruit_z")$p_ri < 0.05)` of `r nrow(spk("recruit_z"))`. Figure A1 and Table A1 report the same specifications for mining and farming, and Figure A2 shows the distributions of the outcomes.
+
+Finally, the two training sites can be treated as separate experiments. The estimates do not differ detectably between them (p between `r f2(min(ST$p_diff))` and `r f2(max(ST$p_diff))`), although Bong accounts for `r pc0(r$site_n["bong"] / sum(r$site_n))` of the sample and the estimates for Sinoe are imprecise (Table A4).
+
+# Limits
+
+**Three results qualify the published conclusions. The effect on recruitment rests on a summary index, the experiment is uninformative about small effects, and the effect on illicit hours is less secure than the effect on farming.**
+
+The authors note that few of the recruitment measures in their Table 4 are individually significant, and they base their conclusion on indices that combine them. A correction for multiple comparisons supports that caution. `r c("One", "Two", "Three", "Four", "Five")[sum(MC4$p_ri < 0.05)]` of the `r nrow(MC4)` measures have unadjusted p-values below 0.05. None meets the Bonferroni threshold of `r f3(0.05 / nrow(MC4))`. The Bonferroni correction is conservative when outcomes are correlated, so I also apply a simulation-based correction (Westfall and Young 1993). The smallest adjusted p-value is `r f3(min(MC4$p_wy))` (Figure 11). Among the economic outcomes in the article's Table 3, only current engagement in agriculture survives the same correction (adjusted p `r fp(r$mc$p_wy[r$mc$outcome == "agrengagednowdum_end"])`). The evidence for an effect on recruitment therefore rests on the summary index.
+
+```{r fig-mc, fig.width=6.6, fig.height=2.9, fig.cap="Randomization-inference p-values for the 16 recruitment measures, unadjusted (open circles) and adjusted for multiple comparisons by the Westfall-Young procedure (filled circles). Dashed line: 0.05."}
+pmap <- c(talktocommander_end = "Talked to a commander", ictribefight_dum_end = "Would fight for tribe", talkgoic_dum_end = "Approached about going",
+  goic250_dum_end = "Would go for $250", goic500_dum_end = "Would go for $500", goic1000_dum_end = "Would go for $1,000",
+  goborderic_dum_end = "Will move to border", meetingic_dum_end = "Invited to secret meeting", meetingicgo_dum_end = "Attended secret meeting",
+  moneyic_dum_end = "Promised money to go", willingfightic_dum_end = "Willing to fight", plansfightic_dum_end = "Plans to go next month",
+  talkconfusion_dum_end = "Talks about the violence", icpartisan_dum_end = "Partisan preference", peoplegoneic_dum_end = "Knows men who went",
+  promisemoneyic_dum_end = "Knows men paid to go")
+mcd <- MC4 %>% mutate(item = pmap[outcome]) %>% arrange(desc(p_ri)) %>% mutate(item = factor(item, levels = item)) %>%
+  pivot_longer(c(p_ri, p_wy), names_to = "type", values_to = "p") %>% mutate(type = ifelse(type == "p_ri", "Unadjusted (RI)", "Westfall-Young adjusted"))
+ggplot(mcd, aes(x = p, y = item, shape = type)) + geom_vline(xintercept = 0.05, linetype = 2, colour = "grey50") +
+  geom_line(aes(group = item), colour = "grey70") + geom_point(size = 1.7, fill = "white") +
+  scale_shape_manual(values = c(21, 16), guide = "none") + scale_x_continuous(limits = c(0, 1)) + labs(x = "p-value", y = NULL) + th
+```
+
+The experiment cannot detect small effects. The variability of the estimates across re-drawn assignments implies that an effect must be about `r f2(mean(MD$mde_sd))` control-group SD to be detected with 80% probability. The estimated effect on mining is not significant, but the experiment would not reliably detect a reduction smaller than `r f2(MD["mining_hrs", "mde"])` hours a week, `r pc0(MD["mining_hrs", "mde"] / MD["mining_hrs", "cm"])` of the control mean. The null result therefore does not rule out a reduction as large as the one estimated for illicit hours as a whole. The same caution applies to spillovers. The authors consider spillovers unlikely because the sample was typically less than 5% of a village's population. A direct test is possible but weak. Among men in the control group, outcomes do not vary with the share of the other sampled men in their village who were offered places (p = `r f3(SPL$p_ri[SPL$key=="recruit_z"])` for recruitment, `r f3(SPL$p_ri[SPL$key=="illicit_hrs"])` for illicit hours; Table A3). Because the number of offers in each block was fixed, this share varies within blocks for only `r r$spill_n["n_var"]` of these `r r$spill_n["n"]` men, so the test has little power.
+
+The effect on illicit hours is less secure than the effect on farming. Its p-value is `r f3(M["illicit_hrs", "itt_p"])` with clustered standard errors, `r f3(RI["illicit_hrs", "p_ri"])` under randomization inference, and `r f3(SC["illicit_hrs", "p_hc2"])` with robust standard errors; the corresponding values for farming hours are `r f3(M["farm_hrs", "itt_p"])`, `r f3(RI["farm_hrs", "p_ri"])`, and `r f3(SC["farm_hrs", "p_hc2"])`. Under randomization inference, its p-value exceeds 0.05 in `r sum(spk("illicit_hrs")$p_ri > 0.05)` of the `r nrow(spk("illicit_hrs"))` specifications in Figure 5. And the extreme-value bounds for attrition include zero for illicit hours and for the recruitment index, though not for engagement in agriculture (Figure 7).
+
+Two further limits come from the design. All outcomes are self-reported, and the recruitment measures capture stated intentions and contacts with recruiters, not enlistment. If men who were offered the program felt pressure to give the answers it hoped for, the estimates would overstate its effect. In addition, the CACE applies to the three quarters of men who attend when offered, in a sample drawn from men interested in farming, and the endline coincided with a war that ended quickly. Whether the effects would hold where the demand for fighters is sustained remains an open question.
+
+# Conclusion
+
+The published estimates are reproduced exactly, and they hold up when noncompliance, attrition, and alternative methods of inference, specifications, and definitions of assignment are taken into account. The one test that suggested imbalance at baseline no longer does so under randomization inference. The extensions add three things to the authors' account. The shift from illicit work to farming appears as fewer men working long weeks in illicit activities, not as fewer men doing illicit work. The fall in mining is concentrated among men who mined for a living. And the average effects on peers, aggression, and attitudes toward violence are close to zero and precisely estimated. The evidence is strongest for the increase in engagement in agriculture and weakest for the size of the effect on recruitment, which rests on a summary index.
+
+The result for miners is exploratory. It suggests a hypothesis for future studies to specify in advance: programs that offer a legal alternative to informal mining have their largest effects among men who depend on mining for their income.
+
+\FloatBarrier
+
+# Appendix {-}
+
+\renewcommand{\thefigure}{A\arabic{figure}}\setcounter{figure}{0}
+\renewcommand{\thetable}{A\arabic{table}}\setcounter{table}{0}
+\floatplacement{figure}{H}
+
+\noindent\textbf{Code and data.} The archive at https://github.com/Jingtian-Hu/replication-blattman-annan-2016 holds the authors' replication data and Stata do-file as downloaded from Harvard Dataverse (https://doi.org/10.7910/DVN/11R0LX), the analysis script `code/analysis.R`, and the source of this document. `Rscript run_all.R` reruns the analysis from the raw files and rebuilds this PDF. The covariate and outcome lists are parsed from the authors' do-file, and all random draws follow from one seed, so every number, table, and figure here is regenerated exactly. The script is listed in full at the end.
+
+```{r app-setup}
+TPOS <- "H"
+```
+
+```{r tab-spec}
+sp <- SP %>% mutate(cell = paste0(f3(est), ifelse(p_ri < 0.01, "**", ifelse(p_ri < 0.05, "*", "")))) %>%
+  select(spec, key, cell) %>% pivot_wider(names_from = key, values_from = cell)
+sp <- sp[match(unique(SP$spec), sp$spec), c("spec", "illicit_hrs", "mining_hrs", "farm_hrs", "recruit_z")]
+kable(sp, booktabs = TRUE, row.names = FALSE, align = "lcccc", col.names = c("Specification", "Illicit extraction", "Mining", "Farming", "Recruitment index"),
+      caption = "ITT estimates under alternative specifications (Figure A1)") %>% tstyle(fs = 8.5) %>% column_spec(1, width = "7.2cm") %>%
+  footnote(general = "Hours per week and z-score. Randomization inference: * p < 0.05, ** p < 0.01; confidence intervals in Figure A1.", threeparttable = TRUE)
+```
+
+```{r fig-spec, fig.width=7, fig.height=2.7, fig.cap="ITT estimates across seven specifications (95\\% confidence intervals from randomization inference). Filled circles: assignment defined by the final offer, as in the article; open circles: by the initial random draw."}
+spd <- SP %>% mutate(out = factor(short[key], levels = short[c("illicit_hrs", "mining_hrs", "farm_hrs", "recruit_z")]),
+                     spec = factor(spec, levels = rev(unique(SP$spec))), coding = ifelse(grepl("^Initial", spec), "Initial lottery", "Final offer"))
+ggplot(spd, aes(x = est, y = spec, shape = coding)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_errorbarh(aes(xmin = ri_lo, xmax = ri_hi), height = 0.2) + geom_point(size = 1.7, fill = "white") +
+  scale_shape_manual(values = c(`Final offer` = 16, `Initial lottery` = 21), guide = "none") + facet_wrap(~ out, scales = "free_x", nrow = 1) +
+  labs(x = "ITT estimate", y = NULL) + th
+```
+
+```{r fig-dist, fig.width=7, fig.height=2, fig.cap="Distributions of outcomes by assignment: cumulative share of men at or below each value, weighted by the inverse of the probability of assignment. Hours above 60 are shown as 60."}
+dl <- r$dist_dat %>% pivot_longer(c(illicit_hrs, farm_hrs, recruit_z), names_to = "key", values_to = "y") %>% filter(!is.na(y)) %>%
+  mutate(y = ifelse(key != "recruit_z", pmin(y, 60), y), arm = ifelse(z == 1, "Offered", "Not offered"),
+         out = factor(short[key], levels = short[c("illicit_hrs", "farm_hrs", "recruit_z")])) %>%
+  group_by(out, arm) %>% arrange(y, .by_group = TRUE) %>% mutate(F = cumsum(w) / sum(w)) %>% ungroup()
+ggplot(dl, aes(x = y, y = F, linetype = arm)) + geom_step() + facet_wrap(~ out, scales = "free_x") +
+  scale_linetype_manual(values = c(`Offered` = 1, `Not offered` = 2), name = NULL) +
+  labs(x = "Outcome", y = "Cumulative share") + th + theme(legend.position = "bottom")
+```
+
+```{r fig-late, fig.width=7, fig.height=1.7, fig.cap="ITT among men found in the first round of tracking and men found only later (regression with an interaction, block indicators, and covariates)."}
+ld <- bind_rows(LI %>% transmute(key, group = "Found first", est = itt_early), LI %>% transmute(key, group = "Found later", est = itt_late)) %>%
+  mutate(out = factor(short[key], levels = short[c("illicit_hrs", "mining_hrs", "recruit_z")]))
+lp <- LI %>% transmute(out = factor(short[key], levels = levels(ld$out)), lab = paste("difference RI p =", f3(p_ri)))
+ggplot(ld, aes(x = est, y = group)) + geom_vline(xintercept = 0, linetype = 2, colour = "grey50") +
+  geom_segment(aes(x = 0, xend = est, yend = group), colour = "grey60") + geom_point(size = 2) +
+  geom_text(data = lp, aes(x = -Inf, y = Inf, label = lab), inherit.aes = FALSE, hjust = -0.05, vjust = 1.4, size = 2.5) +
+  facet_wrap(~ out, scales = "free_x") + scale_y_discrete(expand = expansion(add = c(0.6, 1.1))) + labs(x = "ITT estimate", y = NULL) + th
+```
+
+```{r tab-repl}
+kable(RB %>% transmute(`Baseline covariate` = var, `Mean, never offered` = f2(mean_never), `Difference` = f3(diff), `Permutation p` = f3(p)), booktabs = TRUE, row.names = FALSE, align = "lccc",
+      caption = "Men offered places after others declined, compared with men never offered") %>% tstyle() %>%
+  footnote(general = paste0("Men not selected in the initial random draw (N = ", r$repl_F["n"], "; ", r$repl_F["n_repl"], " later offered places). Differences are within blocks; p-values come from permuting these later offers within blocks. Joint F = ", f2(r$repl_F["F"]), ", p = ", f3(r$repl_F["p"]), "."), threeparttable = TRUE)
+```
+
+```{r tab-spill}
+kable(SPL %>% transmute(Outcome = short[key], `Coefficient on village share offered` = f3(coef), `RI p` = f3(p_ri)), booktabs = TRUE, row.names = FALSE, align = "lcc",
+      caption = "Spillover test among men without offers") %>% tstyle() %>%
+  footnote(general = "Outcome of men without offers regressed on the share of the other sampled men in their village who were offered places, with block indicators. The share counts all sampled men in the village, including men not found at endline; randomization inference re-draws offers among all men within blocks and recomputes the share.", threeparttable = TRUE)
+```
+
+```{r tab-site}
+ci_ <- function(b, lo, hi) paste0(f3(b), " [", f2(lo), ", ", f2(hi), "]")
+kable(ST %>% transmute(Outcome = short[key], Bong = ci_(bong, bong_lo, bong_hi), Sinoe = ci_(sinoe, sinoe_lo, sinoe_hi), `RI p (difference)` = f3(p_diff)),
+      booktabs = TRUE, row.names = FALSE, align = "lccc", caption = "ITT by program site") %>% tstyle() %>%
+  footnote(general = paste0("Authors' specification estimated separately by site (Bong N = ", r$site_n["bong"], ", Sinoe N = ", r$site_n["sinoe"], "), with 95% confidence intervals from randomization inference in brackets. The last column tests whether the effects at the two sites are equal."), threeparttable = TRUE)
+```
+
+\FloatBarrier
+
+\noindent\textbf{Code listing:} `code/analysis.R`
+
+\scriptsize
+```{r code, echo=TRUE, eval=FALSE, code=readLines("code/analysis.R")}
+```
