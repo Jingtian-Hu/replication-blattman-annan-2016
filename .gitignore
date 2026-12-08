@@ -1,0 +1,8 @@
+replication_files/
+replication.pdf
+replication.tex
+replication.log
+.Rhistory
+.RData
+.Rproj.user/
+.DS_Store

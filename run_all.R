@@ -6,5 +6,6 @@ miss <- pkgs[!vapply(pkgs, function(p) nzchar(system.file(package = p)), logical
 if (length(miss)) stop("Install these packages first: ", paste(miss, collapse = ", "))
 if (!file.exists("code/analysis.R")) stop("Run from the project root: Rscript run_all.R")
 status <- system2(file.path(R.home("bin"), "Rscript"), "code/analysis.R")   # writes results/results.rds
-if (!identical(status, 0L)) stop("code/analysis.R failed; replication.pdf was not rebuilt")
+if (!identical(status, 0L)) stop("code/analysis.R failed; the essay was not rebuilt")
 rmarkdown::render("replication.Rmd", quiet = TRUE)                         # writes replication.pdf
+file.rename("replication.pdf", "Hu_Replication_Assignment_GU4724.pdf")                # the essay as submitted

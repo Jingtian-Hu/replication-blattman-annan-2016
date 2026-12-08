@@ -11,7 +11,7 @@ The essay reproduces Tables 3 and 4 of the article and extends the analysis foll
 ```
 run_all.R                one command that reruns the analysis and rebuilds the PDF
 replication.Rmd          essay source (R Markdown); reads results/results.rds
-replication.pdf          knitted essay, with appendix and full code listing
+Hu_Replication_Assignment_GU4724.pdf   the essay as submitted (knitted from replication.Rmd), with appendix and full code listing
 code/
   analysis.R             the only script the essay depends on; writes results/results.rds
   exploratory/           side analyses that are not reported in the essay (see below)
@@ -63,14 +63,14 @@ Software used: R 4.3.3 with haven 2.5.4, dplyr 1.1.4, tidyr 1.3.1, ggplot2 3.4.4
 From this folder, one command reproduces everything from the raw files:
 
 ```
-Rscript run_all.R            # runs code/analysis.R (about 7 minutes), then knits replication.pdf
+Rscript run_all.R            # runs code/analysis.R (about 7 minutes), then knits the essay and saves it as Hu_Replication_Assignment_GU4724.pdf
 ```
 
 The two steps can also be run separately:
 
 ```
 Rscript code/analysis.R                                    # writes results/results.rds and results/session_info.txt
-Rscript -e 'rmarkdown::render("replication.Rmd")'          # writes replication.pdf
+Rscript -e 'rmarkdown::render("replication.Rmd")'          # writes replication.pdf; run_all.R renames it to Hu_Replication_Assignment_GU4724.pdf
 ```
 
 What makes the run reproducible:
