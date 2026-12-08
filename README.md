@@ -46,12 +46,12 @@ Inference beyond the replication uses randomization inference throughout: p-valu
 
 - *Noncompliance.* Of 586 offered men, 154 never attended and one man attended without an offer. The offer raised attendance by 0.765. The CACE on illicit hours is -3.70 a week, about a quarter of what Compliers would have worked without the program (14.5 hours). It reaches zero only if the offer alone cut Never-Takers' illicit work by 11.6 hours a week, two thirds of what they worked.
 - *Attrition.* Missingness is 8.5% without an offer and 7.7% with one and is not predicted by treatment-by-covariate interactions. Inverse-probability weighting and trimming bounds leave the estimates almost unchanged. The authors tracked a random half of the men not found in the first round before the other half; using that half as a double sample lowers effective missingness from 8.1% to 4.9%, leaves the estimates in place and roughly halves the width of the extreme-value bounds.
-- *Balance.* The joint balance test in the authors' do-file (assignment on all covariates, no block indicators, village-clustered F) rejects decisively under conventional inference (F = 20.5 among the 1,123 men). Against its randomization distribution the same statistic has p = 0.39; tests that respect the blocked design give RI p = 0.21 and 0.29.
-- *Inference, specification, definition of assignment.* Randomization inference, robust (HC2) standard errors without clustering, seven alternative specifications (covariate sets, covariates interacted with the offer as in Lin 2013, inverse-probability weights in place of block indicators) and assignment defined by the initial random draw give similar estimates. The estimates do not differ detectably between the two program sites.
+- *Balance.* The joint balance test in the authors' do-file (assignment on all covariates, no block dummies, village-clustered F) rejects decisively under conventional inference (F = 20.5 among the 1,123 men). Against its randomization distribution the same statistic has p = 0.39; tests that respect the blocked design give RI p = 0.21 and 0.29.
+- *Inference, specification, assignment coding.* Randomization inference, unclustered HC2 standard errors, seven alternative specifications (covariate sets, the Lin estimator, block inverse-probability weights) and assignment coded by the initial lottery draw give similar estimates. The estimates do not differ detectably between the two program sites.
 
 **Limits** (Section 5; these qualify the published conclusions).
 
-- No single recruitment measure survives a Bonferroni or a simulation-based (Westfall-Young) correction, so the recruitment result rests on the summary index, as the authors' own reading of Table 4 implies.
+- No single recruitment proxy survives a Bonferroni or a simulation-based (Westfall-Young) correction, so the recruitment result rests on the summary index, as the authors' own reading of Table 4 implies.
 - The design has 80% power for effects of about 0.18 control-group SD. The null on mining hours cannot exclude a reduction of 3.4 hours a week, 33% of the control mean, and the spillover test has little power.
 - The effect on illicit hours is less secure than the effect on farming: its p-value lies between 0.038 and 0.055 across the three methods of inference, its RI p-value exceeds 0.05 in four of the seven specifications, and extreme-value bounds for attrition include zero.
 - Outcomes are self-reported, and the CACE applies to the three quarters of men who attend when offered.
@@ -93,7 +93,7 @@ Randomization inference uses 10,000 within-block re-draws of offers. Set `SIMS` 
 | 4 Robustness, summary; Figure 5 | 3, 4, 7a, 8 | `ri_tab`, `se_cmp`, `spec`, `att_tab` |
 | 4.1 Noncompliance; Tables 3, 4; Figure 6 | 2, 3c, 10c, 10d | `shares`, `pi_nt`, `first_stage`, `comp_y0`, `cace_alt`, `takeup`, `takeup_fit`, `prof8`, `excl` |
 | 4.2 Attrition; Figure 7; Figure A3 | 4, 7c | `att_rates`, `att_fit`, `att_F`, `att_tab`, `miss_full`, `miss_ds`, `trk`, `trk_test`, `late_int` |
-| 4.3 Balance, inference, and specification; Figures 8, 9, 10, A1, A2; Tables 5, A1, A2, A4 | 3, 3b, 7a, 8, 9, 10g | `balance`, `balance_authors`, `balance_ipw`, `std_diff`, `block_tab`, `ri_tab`, `ri_null`, `se_cmp`, `spec`, `dist_dat`, `repl_F`, `repl_bal`, `n_repl_all`, `site_tab`, `site_n` |
+| 4.3 Inference, specification, assignment coding; Figures 8, 9, 10, A1, A2; Tables 5, A1, A2, A4 | 3, 3b, 7a, 8, 9, 10g | `balance`, `balance_authors`, `balance_ipw`, `std_diff`, `block_tab`, `ri_tab`, `ri_null`, `se_cmp`, `spec`, `dist_dat`, `repl_F`, `repl_bal`, `n_repl_all`, `site_tab`, `site_n` |
 | 5 Limits; Figure 11; Table A3 | 5, 7b, 10f | `mc`, `mde`, `spill`, `spill_n` |
 | 6 Conclusion | 10c | `takeup_miner` |
 
@@ -106,10 +106,10 @@ Analysis sample: men (`female == 0`) interviewed at endline (`sample == 1`), N =
 | Variable | Meaning |
 |---|---|
 | `assigned_final` | Offered a place in the program (authors' assignment indicator; used throughout) |
-| `assigned_initial` | Selected in the initial random draw, before places were re-offered (robustness check) |
+| `assigned_initial` | Drawn in the initial lottery, before places were re-offered (robustness check) |
 | `offered` | Offer actually delivered |
 | `treated_1d`, `treated_graduate`, `treated_totdays` | Attended at least one day; graduated; days attended |
-| `S_*` | Randomization block indicators (site x rank x community) |
+| `S_*` | Randomization block dummies (site x rank x community) |
 | `cluster` | Baseline village (clustering unit for standard errors) |
 | `satp` | Program site (0 = Bong, 1 = Sinoe) |
 | `unfound_phase1`, `phase2`, `phase3` | Endline tracking phases |
